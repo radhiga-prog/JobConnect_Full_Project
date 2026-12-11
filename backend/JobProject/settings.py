@@ -39,9 +39,6 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD')
-if not MYSQL_PASSWORD:
-    raise ImproperlyConfigured('Set MYSQL_PASSWORD in backend/.env.')
 
 
 # Application definition
@@ -93,24 +90,25 @@ WSGI_APPLICATION = 'JobProject.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('MYSQL_DATABASE', 'jobconnect_db'),
-        'USER': os.getenv('MYSQL_USER', 'jobconnect_user'),
-        'PASSWORD': MYSQL_PASSWORD,
-        'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),
-        'PORT': os.getenv('MYSQL_PORT', '3306'),
+        'NAME': os.getenv('MYSQL_NAME'),
+        'USER': os.getenv('MYSQL_USER'),
+        'PASSWORD': os.getenv('MYSQL_PASSWORD'),
+        'HOST': os.getenv('MYSQL_HOST'),
+        'PORT': os.getenv('MYSQL_PORT'),
         'OPTIONS': {
-            'charset': 'utf8mb4',
+            'ssl': {},
         },
     }
 }
 
 CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
+    "https://job-frontend-47.netlify.app",
 ]
+CORS_ALLOW_CREDENTIALS = True
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -174,3 +172,5 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
