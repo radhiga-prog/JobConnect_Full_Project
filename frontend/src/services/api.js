@@ -1,4 +1,3 @@
-
 import axios from 'axios';
 
 const API_BASE_URL = (
@@ -21,12 +20,75 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
 
-  if (token) {
+  if (token && !config.skipAuth) {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
   return config;
 });
+
+let refreshPromise = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/token/refresh/')
+    ) {
+      originalRequest._retry = true;
+
+      try {
+        const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+
+        if (!refreshToken) {
+          throw new Error('Refresh token not found');
+        }
+
+        if (!refreshPromise) {
+          refreshPromise = axios.post(
+            `${API_BASE_URL}/accounts/token/refresh/`,
+            { refresh: refreshToken },
+            { timeout: 30000 }
+          );
+        }
+
+        const response = await refreshPromise;
+        const newAccessToken = response.data.access;
+
+        localStorage.setItem(ACCESS_TOKEN_KEY, newAccessToken);
+
+        if (response.data.refresh) {
+          localStorage.setItem(
+            REFRESH_TOKEN_KEY,
+            response.data.refresh
+          );
+        }
+
+        originalRequest.headers.Authorization =
+          `Bearer ${newAccessToken}`;
+
+        return api(originalRequest);
+      } catch (refreshError) {
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+
+        window.location.href = '/login';
+
+        return Promise.reject(refreshError);
+      } finally {
+        refreshPromise = null;
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export function getStoredUser() {
   const user = localStorage.getItem(USER_KEY);
@@ -82,7 +144,6 @@ export async function applyForJob(jobId) {
   const { data } = await api.post('/applications/', {
     job_id: jobId,
   });
-
   return data;
 }
 
@@ -102,9 +163,7 @@ export async function updateProfile(profile) {
 }
 
 export function getListItems(payload) {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
+  if (Array.isArray(payload)) return payload;
 
   if (Array.isArray(payload?.results)) {
     return payload.results;
@@ -121,24 +180,34 @@ export function getApiError(error) {
 
     const data = error.response.data;
 
-    if (typeof data?.detail === 'string') {
-      return data.detail;
-    }
-
-    if (typeof data?.message === 'string') {
-      return data.message;
-    }
+    if (typeof data?.detail === 'string') return data.detail;
+    if (typeof data?.message === 'string') return data.message;
 
     const fieldErrors = Object.values(data || {})
       .flat()
       .filter((message) => typeof message === 'string');
 
-    if (fieldErrors.length) {
-      return fieldErrors.join(' ');
-    }
+    if (fieldErrors.length) return fieldErrors.join(' ');
   }
 
   return error instanceof Error
     ? error.message
     : 'Something went wrong. Please try again.';
 }
+
+export async function getNotifications() {
+  const { data } = await api.get('/notifications/');
+  return data;
+}
+
+export async function markNotificationRead(id) {
+  const { data } = await api.post(`/notifications/${id}/mark_read/`);
+  return data;
+}
+
+
+export async function updateApplication(id, payload) {
+  const { data } = await api.patch(`/applications/${id}/`, payload);
+  return data;
+}
+

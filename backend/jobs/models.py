@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from accounts.models import CompanyProfile
 
 
 class Job(models.Model):
@@ -8,6 +9,14 @@ class Job(models.Model):
         PART_TIME = 'Part-time', 'Part-time'
         CONTRACT = 'Contract', 'Contract'
         INTERNSHIP = 'Internship', 'Internship'
+
+    company = models.ForeignKey(
+    CompanyProfile,
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name='jobs'
+    )
 
     title = models.CharField(max_length=180)
     company_name = models.CharField(max_length=180)
@@ -51,3 +60,24 @@ class Application(models.Model):
 
     def __str__(self):
         return f'{self.user.username} - {self.job.title}'
+
+class Notification(models.Model):
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='notifications'
+    )
+    application = models.ForeignKey(
+        Application,
+        on_delete=models.CASCADE,
+        related_name='notifications'
+    )
+    message = models.CharField(max_length=255)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+
+    def __str__(self):
+        return self.message
